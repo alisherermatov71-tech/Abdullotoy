@@ -4,13 +4,13 @@ import telebot
 import time
 from telebot import types
 
-BOT_TOKEN = "8811948718:AAGHcgdmjPP9789n99-Lf21qMjRFw8wdXVQ" # <-- ӨЗІҢНІКІН ТЕКСЕР
+BOT_TOKEN = "8811948718:AAGHcgdmjPP9789n99-Lf21qMjRFw8wdXVQ" # ЖАҢА
 API_KEY = "7d2810d221d86fd2b1c5ff79e4a85c69"
 API_URL = "https://topsmm.uz/api/v2"
 KASPI = "77471164091"
 ADMIN_ID = 5452218871
-CHANNEL = "@alibiznezmen" # <-- СЕНИҢ КАНАЛЫҢ ҚОСЫЛДЫ
-MARKUP = 1.30 # 30% ҮСТЕМЕ
+CHANNEL = "@alibiznezmen"
+MARKUP = 1.30
 
 bot = telebot.TeleBot(BOT_TOKEN)
 
@@ -60,7 +60,7 @@ def update_level(user_id):
 
 def main_menu():
     kb = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    kb.row(types.KeyboardButton("💰 Баланс"), types.KeyboardButton("🛒 Тапсырыс беру"))
+    kb.row(types.KeyboardButton("💰 Баланс"), types.KeyboardButton("🔥 Накрутка алу"))
     kb.row(types.KeyboardButton("📱 Номер алу"), types.KeyboardButton("📦 Менің тапсырыстарым"))
     kb.row(types.KeyboardButton("💳 Баланс толтыру"), types.KeyboardButton("🤝 Достар"))
     return kb
@@ -91,12 +91,14 @@ def balance(message):
     user = get_user(message.from_user.id)
     bot.send_message(message.chat.id, f"<b>💰 Сенің профилің</b>\n\n<b>Баланс:</b> {round(user[1],2)} ₸\n<b>Деңгей:</b> {user[4]}\n<b>Жұмсаған:</b> {round(user[7],2)} ₸", parse_mode="HTML")
 
-@bot.message_handler(func=lambda m: m.text=="🛒 Тапсырыс беру")
+@bot.message_handler(func=lambda m: m.text=="🔥 Накрутка алу")
 def order(message):
     kb = types.InlineKeyboardMarkup()
-    kb.add(types.InlineKeyboardButton("🎵 TikTok", callback_data="cat_TikTok"))
-    kb.add(types.InlineKeyboardButton("📢 Telegram", callback_data="cat_Telegram"))
-    bot.send_message(message.chat.id, "<b>Платформа таңда:</b>", parse_mode="HTML", reply_markup=kb)
+    kb.add(types.InlineKeyboardButton("🎵 TikTok", callback_data="cat_tiktok"))
+    kb.add(types.InlineKeyboardButton("📢 Telegram", callback_data="cat_telegram"))
+    kb.add(types.InlineKeyboardButton("📷 Instagram", callback_data="cat_instagram"))
+    kb.add(types.InlineKeyboardButton("▶️ YouTube", callback_data="cat_youtube"))
+    bot.send_message(message.chat.id, "<b>🔥 Платформа таңда:</b>", parse_mode="HTML", reply_markup=kb)
 
 @bot.message_handler(func=lambda m: m.text=="📱 Номер алу")
 def buy_number(message):
@@ -105,13 +107,19 @@ def buy_number(message):
     kb = types.InlineKeyboardMarkup()
     count = 0
     for s in services:
-        if count >= 10: break
-        if "telegram" in s['category'].lower() or "sms" in s['category'].lower():
+        if count >= 15: break
+        name = s['name'].lower()
+        category = s['category'].lower()
+        if any(x in name for x in ["premium", "obuna", "subscription", "жазылу", "followers"]):
+            continue
+        if any(x in name or x in category for x in ["sms", "otp", "activation", "номер", "number"]):
             price = round(float(s['rate']) * MARKUP, 2)
-            kb.add(types.InlineKeyboardButton(f"{s['name'][:25]} - {price}₸", callback_data=f"num_{s['service']}"))
+            kb.add(types.InlineKeyboardButton(f"{s['name'][:30]} - {price}₸", callback_data=f"num_{s['service']}"))
             count += 1
+    if count == 0:
+        return bot.send_message(message.chat.id, "❌ Қазір SMS номер жоқ")
     kb.add(types.InlineKeyboardButton("⬅️ Артқа", callback_data="back_menu"))
-    bot.send_message(message.chat.id, "<b>Номер таңда:</b>", parse_mode="HTML", reply_markup=kb)
+    bot.send_message(message.chat.id, "<b>📱 Номер таңда:</b>", parse_mode="HTML", reply_markup=kb)
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith("num_"))
 def buy_num(call):
@@ -120,9 +128,7 @@ def buy_num(call):
     services = topsmm("services")
     service = [s for s in services if s['service']==service_id][0]
     price = round(float(service['rate']) * MARKUP, 2)
-
     if user[1] < price: return bot.send_message(call.message.chat.id, f"❌ Баланс жетпейді\nКерек: {price}₸")
-
     res = topsmm("add", service=service_id, quantity=1)
     if 'order' in res:
         c.execute("UPDATE users SET balance=balance-?, spent=spent+? WHERE id=?", (price, price, call.from_user.id))
@@ -137,16 +143,17 @@ def buy_num(call):
 def cat(call):
     platform = call.data.split("_")[1]
     services = topsmm("services")
-    filtered = [s for s in services if platform.lower() in s['category'].lower()]
+    filtered = [s for s in services if platform.lower() in s['name'].lower()]
     filtered.sort(key=lambda x: float(x['rate']))
-    filtered = filtered[:5]
-
+    filtered = filtered[:8]
+    if not filtered:
+        return bot.send_message(call.message.chat.id, f"❌ {platform} бойынша қызмет табылмады")
     kb = types.InlineKeyboardMarkup()
     for s in filtered:
         price = round(float(s['rate']) * MARKUP, 2)
-        kb.add(types.InlineKeyboardButton(f"{s['name'][:30]} - {price}₸/1000", callback_data=f"buy_{s['service']}"))
+        kb.add(types.InlineKeyboardButton(f"{s['name'][:35]} - {price}₸/1000", callback_data=f"buy_{s['service']}"))
     kb.add(types.InlineKeyboardButton("⬅️ Артқа", callback_data="back"))
-    bot.edit_message_text(f"<b>{platform}</b>\nЕң арзан 5 қызмет:", call.message.chat.id, call.message_id, parse_mode="HTML", reply_markup=kb)
+    bot.edit_message_text(f"<b>{platform.capitalize()}</b>\nЕң арзан 8 қызмет:", call.message.chat.id, call.message_id, parse_mode="HTML", reply_markup=kb)
 
 @bot.callback_query_handler(func=lambda call: call.data=="back")
 def back(call):
@@ -171,15 +178,12 @@ def create_order(message, service_id, link):
     user = get_user(message.from_user.id)
     try: qty = int(message.text)
     except: return bot.send_message(message.chat.id, "❌ Санды дұрыс жаз")
-
     services = topsmm("services")
     service = [s for s in services if s['service']==service_id][0]
     price_site = float(service['rate'])
     price_client = round(price_site * MARKUP, 2)
     total_price = round(price_client * qty / 1000, 2)
-
     if user[1] < total_price: return bot.send_message(message.chat.id, f"❌ Баланс жетпейді\nКерек: {total_price}₸")
-
     c.execute("UPDATE users SET balance=balance-?, spent=spent+? WHERE id=?", (total_price, total_price, message.from_user.id))
     res = topsmm("add", service=service_id, link=link, quantity=qty)
     c.execute("INSERT INTO orders VALUES (NULL,?,?,?,?,?,?)", (message.from_user.id, service_id, link, qty, res['status'], time.time()))
